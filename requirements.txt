@@ -1,0 +1,8 @@
+numpy>=2.0
+pandas>=2.2
+scikit-learn>=1.5
+pytest>=8.0
+# added in the next stages:
+# torch
+# transformers
+# dspy
