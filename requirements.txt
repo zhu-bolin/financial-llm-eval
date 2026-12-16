@@ -4,5 +4,4 @@ scikit-learn>=1.5
 pytest>=8.0
 torch>=2.9
 transformers>=5.0
-# added in the next stage:
-# dspy
+dspy>=3.5
