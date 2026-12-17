@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fineval"
+version = "0.1.0"
+description = "Financial sentiment benchmark: fine-tuned small transformers vs. a prompt-optimized LLM"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "scikit-learn>=1.5",
+]
+
+[project.optional-dependencies]
+train = ["torch>=2.9", "transformers>=5.0"]   # Track A: scripts/train_finetune.py
+llm = ["dspy>=3.5"]                           # Track B: scripts/run_llm.py
+analysis = ["matplotlib>=3.8"]                # scripts/analyze_errors.py
+dev = ["pytest>=8.0"]
+all = ["fineval[train,llm,analysis,dev]"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

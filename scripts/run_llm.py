@@ -4,30 +4,59 @@ Needs a local Ollama server with the model pulled (`ollama pull qwen2.5:3b-instr
 
     python scripts/run_llm.py b0
     python scripts/run_llm.py b1 --max-metric-calls 4000
+    python scripts/run_llm.py b1 --program results/track_b/b1/program.json   # re-score, no GEPA
 
 GEPA sees train (for reflection) and dev (to pick the best prompt) only. Test is scored once
 per track, one sentence at a time, like Track A. Writes results/track_b/<track>/.
 """
 import argparse
 import json
-import sys
 import time
 from pathlib import Path
 
 import dspy
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from fineval.llm import feedback_metric, make_lm, make_program, predict_timed, to_examples  # noqa: E402
-from fineval.metrics import score  # noqa: E402
+from fineval.llm import feedback_metric, make_lm, make_program, predict_timed, to_examples
+from fineval.metrics import score
+
+
+def cost_breakdown(r: pd.DataFrame) -> dict:
+    """Retry rate, and how much latency and how many tokens come from the first call vs. retries."""
+    total_tok = r["prompt_tokens"] + r["completion_tokens"]
+    first_tok = r["first_prompt_tokens"] + r["first_completion_tokens"]
+    retry_lat = r["latency_s"] - r["first_latency_s"]
+    return {
+        "retry_rate": float((r["calls"] > 1).mean()),
+        "sentences_with_retry": int((r["calls"] > 1).sum()),
+        "lm_calls_per_example": float(r["calls"].mean()),
+        "prompt_tokens_per_example": float(r["prompt_tokens"].mean()),
+        "completion_tokens_per_example": float(r["completion_tokens"].mean()),
+        "latency_mean_ms": float(1000 * r["latency_s"].mean()),
+        "first_attempt_latency_mean_ms": float(1000 * r["first_latency_s"].mean()),
+        "retry_latency_mean_ms": float(1000 * retry_lat.mean()),
+        "retry_latency_share": float(retry_lat.sum() / r["latency_s"].sum()),
+        "first_attempt_tokens_per_example": float(first_tok.mean()),
+        "retry_tokens_per_example": float((total_tok - first_tok).mean()),
+        "retry_token_share": float((total_tok - first_tok).sum() / total_tok.sum()),
+    }
 
 
 def evaluate(program, lm, df, out_dir, name):
-    preds, lat, toks = predict_timed(program, lm, list(df["text"]))
-    m = score(df["label"], preds, latencies_s=lat, tokens=toks)
-    df.assign(pred=preds).to_csv(out_dir / f"{name}_preds.csv", index=False)
+    r = predict_timed(program, lm, list(df["text"]))
+    m = score(df["label"], r["pred"], latencies_s=r["latency_s"],
+              tokens=r["prompt_tokens"] + r["completion_tokens"])
+    m.update(cost_breakdown(r))
+    per_sentence = pd.DataFrame({
+        "text": df["text"], "label": df["label"], "pred": r["pred"], "calls": r["calls"],
+        "latency_ms": (1000 * r["latency_s"]).round(1), "first_latency_ms": (1000 * r["first_latency_s"]).round(1),
+        "prompt_tokens": r["prompt_tokens"], "completion_tokens": r["completion_tokens"],
+        "first_prompt_tokens": r["first_prompt_tokens"], "first_completion_tokens": r["first_completion_tokens"],
+    })
+    # Has sentence text: run scripts/export_results.py before committing.
+    per_sentence.to_csv(out_dir / f"{name}_preds.csv", index=False)
     print(f"  {name}: acc {m['accuracy']:.4f}  macro F1 {m['macro_f1']:.4f}  invalid {m['invalid_rate']:.3f}  "
-          f"p50 {m['latency_p50_ms']:.0f} ms  tokens {m['tokens_per_example']:.0f}")
+          f"p50 {m['latency_p50_ms']:.0f} ms  tokens {m['tokens_per_example']:.0f}  retry rate {m['retry_rate']:.3f}")
     return m
 
 
@@ -41,6 +70,8 @@ def main():
     ap.add_argument("--max-metric-calls", type=int, default=4000, help="GEPA budget (b1 only)")
     ap.add_argument("--threads", type=int, default=4, help="parallel requests during GEPA (b1 only)")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--program", default=None,
+                    help="b1 only: score a saved program.json instead of running GEPA")
     args = ap.parse_args()
 
     splits = {s: pd.read_csv(Path(args.splits) / f"{s}.csv") for s in ("train", "dev", "test")}
@@ -52,7 +83,16 @@ def main():
     program = make_program()
     info = {"track": args.track, "model": args.model}
 
-    if args.track == "b1":
+    if args.track == "b1" and args.program:
+        program.load(args.program)
+        # Keep the record of how the program was optimized from the run that made it.
+        prev = out_dir / "summary.json"
+        if prev.exists():
+            old = json.loads(prev.read_text())
+            info.update({k: old[k] for k in ("reflection_model", "max_metric_calls", "seed", "optimize_minutes")
+                         if k in old})
+        info["rescored_from"] = Path(args.program).as_posix()
+    elif args.track == "b1":
         reflection_lm = make_lm(args.reflection_model or args.model, temperature=1.0, max_tokens=2048)
         gepa = dspy.GEPA(metric=feedback_metric, max_metric_calls=args.max_metric_calls,
                          reflection_lm=reflection_lm, num_threads=args.threads, seed=args.seed,

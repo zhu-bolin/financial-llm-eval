@@ -7,15 +7,15 @@
 Fine-tuning a small transformer still wins on this task: FinBERT reaches 95.6%
 test accuracy at about 9 ms per sentence. A 3B open-source LLM gets 79.4%
 zero-shot. Optimizing its prompt with GEPA raises it to 91.2%, closing about
-three quarters of the gap, but each prediction takes about 60× longer than
-FinBERT and uses 2.7× more tokens than the zero-shot prompt.
+three quarters of the gap, but each prediction takes about 62× longer than
+FinBERT and uses 3.5× more tokens than the zero-shot prompt.
 
 | model | how it's adapted | test accuracy | macro F1 | p50 latency | tokens / sentence |
 |---|---|---|---|---|---|
 | FinBERT (110M) | fine-tuned on 1,581 labeled sentences | **95.6%** | **0.946** | 9 ms | — |
 | DistilBERT (66M) | fine-tuned on 1,581 labeled sentences | 94.8% | 0.939 | 6 ms | — |
-| Qwen2.5-3B-Instruct | prompt optimized with GEPA (B1) | 91.2% | 0.890 | 533 ms | 656 |
-| Qwen2.5-3B-Instruct | hand-written zero-shot prompt (B0) | 79.4% | 0.773 | 272 ms | 239 |
+| Qwen2.5-3B-Instruct | prompt optimized with GEPA (B1) | 91.2% | 0.890 | 560 ms | 1,182 |
+| Qwen2.5-3B-Instruct | hand-written zero-shot prompt (B0) | 79.4% | 0.773 | 284 ms | 334 |
 
 Same 339-sentence test split for every row, scored once. All models run on one
 GTX 1080. Track A numbers are means over 3 seeds. Details for each track follow.
@@ -52,6 +52,9 @@ prompt is optimized automatically? And what does each cost per prediction?
 - [x] Track B0: zero-shot LLM baseline (`scripts/run_llm.py b0`)
 - [x] Track B1: DSPy program and GEPA optimization (`scripts/run_llm.py b1`)
 - [x] Results table and short write-up: accuracy and F1 vs. latency and cost
+- [x] Failure-mode analysis (`scripts/analyze_errors.py`)
+- [x] Results files committed without sentence text (`scripts/export_results.py`)
+- [x] Tests that need no GPU or LLM server, run in CI on Python 3.12
 
 ## Track A: fine-tuned transformers
 
@@ -79,11 +82,37 @@ The LLM is Qwen2.5-3B-Instruct served locally by Ollama, at temperature 0. B0
 and B1 are the same DSPy program (`src/fineval/llm.py`). B0 uses a one-line
 hand-written instruction. B1 is that program after GEPA rewrote the
 instruction. So the gap between them comes from prompt optimization alone.
+B1's scores come from loading the saved program (`results/track_b/b1/program.json`).
 
-| track | dev accuracy | test accuracy | test macro F1 | invalid outputs | p50 / p95 latency | tokens / sentence |
-|---|---|---|---|---|---|---|
-| B0 zero-shot | 76.4% | 79.4% | 0.773 | 0% | 272 / 502 ms | 239 |
-| B1 GEPA | 91.7% | 91.2% | 0.890 | 0% | 533 / 618 ms | 656 |
+| track | dev accuracy | test accuracy | test macro F1 | invalid outputs | retry rate | p50 / p95 latency | tokens / sentence |
+|---|---|---|---|---|---|---|---|
+| B0 zero-shot | 76.1% | 79.4% | 0.773 | 0% | 39.5% | 284 / 514 ms | 334 |
+| B1 GEPA | 91.7% | 91.2% | 0.890 | 0% | 80.8% | 560 / 649 ms | 1,182 |
+
+Retry rate is the share of test sentences that needed a second LM call (below).
+The other columns are test-set values except dev accuracy.
+
+Where the latency and tokens go:
+
+When the model's first answer can't be parsed, DSPy asks again in JSON format, so the
+sentence costs a second LM call. Per-sentence calls, latency and tokens are in the
+prediction files. Test-set means per sentence (`summary.json`):
+
+| | B0 | B1 |
+|---|---|---|
+| sentences that needed a retry | 134 of 339 (39.5%) | 274 of 339 (80.8%) |
+| latency: first attempt | 254 ms | 298 ms |
+| latency: retries | 103 ms | 239 ms |
+| latency: total (mean) | 357 ms | 537 ms |
+| share of latency from retries | 28.8% | 44.4% |
+| tokens: first attempt | 238 | 654 |
+| tokens: retries | 97 | 528 |
+| tokens: total | 334 | 1,182 |
+| share of tokens from retries | 28.9% | 44.7% |
+
+For B1, retries account for 44.4% of latency and 44.7% of tokens. Its first
+attempt alone uses 654 tokens, 2.8× B0's first attempt, because the optimized
+instruction is longer. Latency here is a mean. The tables above use p50 and p95.
 
 How B1 was optimized:
 
@@ -92,7 +121,7 @@ How B1 was optimized:
   score best on dev.
 - **Reflection model:** the same Qwen2.5-3B, so the run was free and fully local.
 - **Budget:** 4,000 scored predictions, 65 iterations, 56 minutes on the GTX 1080.
-- **Result:** dev accuracy went from 76.4% to 91.7%. The final instruction is saved in
+- **Result:** dev accuracy went from 76.1% to 91.7%. The final instruction is saved in
   `results/track_b/b1/program.json`.
 
 Caveats:
@@ -108,6 +137,102 @@ Caveats:
   tighter prompt, and might score higher.
 - **Latency isn't measured the same way.** LLM latency includes Ollama's HTTP round trip.
   Track A runs in the same process. The order of magnitude still holds.
+- **Temperature 0 is not fully deterministic here.** Across repeated B0 runs the test
+  predictions matched, but one dev sentence got a different label.
+
+## Failure modes
+
+Errors on the 339 test sentences for three models: FinBERT, the zero-shot LLM (B0)
+and the GEPA-optimized LLM (B1). FinBERT is seed 2. Its test accuracy (95.6%) is the
+median of the three seeds and equals the 3-seed mean. Output files are in
+`results/analysis/` (`scripts/analyze_errors.py`).
+
+![Confusion matrices for FinBERT, B0 and B1 on the test split](results/analysis/confusion_matrices.png)
+
+Errors by gold and predicted label (`confusions.csv`):
+
+| gold → predicted | FinBERT | B0 | B1 |
+|---|---|---|---|
+| neutral → positive | 7 | 30 | 3 |
+| positive → neutral | 2 | 13 | 14 |
+| neutral → negative | 3 | 17 | 7 |
+| positive → negative | 3 | 6 | 5 |
+| negative → neutral | 0 | 4 | 1 |
+| **all errors** | **15** | **70** | **30** |
+
+No model labeled a negative sentence positive.
+
+What the counts show:
+
+- **B0 errs mostly on neutral sentences.** 47 of its 70 errors are neutral sentences
+  labeled positive (30) or negative (17). Its neutral recall is 77.4%.
+- **The GEPA prompt fixes most of those.** Neutral → positive falls from 30 to 3, and
+  neutral → negative from 17 to 7. Neutral recall rises to 95.2%. B1 gets right 50
+  sentences that B0 got wrong, and gets wrong 10 that B0 got right.
+- **Positive → neutral did not improve.** It is 13 for B0 and 14 for B1, and positive
+  recall is 77.9% for both. It is now B1's largest error type, 14 of its 30 errors.
+- **Both LLM prompts over-predict negative.** Negative recall is high (91.1% for B0,
+  97.8% for B1), but negative precision is lower (64.1% and 78.6%).
+- **FinBERT's errors vary by seed.** Its largest error type is also neutral → positive
+  (7 of 15). Only 5 of seed 2's 15 errors are also wrong in seeds 0 and 1
+  (`finbert_seeds.csv`).
+
+How the errors overlap (`error_overlap.csv`):
+
+| sentences that are… | count |
+|---|---|
+| wrong for FinBERT, B0 and B1 | 7 |
+| wrong for both B0 and B1, right for FinBERT | 13 |
+| wrong for B0, right for B1 | 50 |
+| wrong for B1, right for B0 | 10 |
+| wrong for FinBERT, right for both B0 and B1 | 7 |
+
+Retries by outcome (`retries.csv`): test sentences that needed a second LM call.
+
+| model | right label | wrong label | all |
+|---|---|---|---|
+| B0 | 120 of 269 (44.6%) | 14 of 70 (20.0%) | 134 of 339 (39.5%) |
+| B1 | 248 of 309 (80.3%) | 26 of 30 (86.7%) | 274 of 339 (80.8%) |
+
+For B0, sentences it got wrong needed a retry less often (20.0%) than ones it got
+right (44.6%). For B1 the rates are close (86.7% and 80.3%).
+
+Examples: the two shortest sentences in each group, as tokenized in the dataset.
+
+| group | sentence | gold | FinBERT | B0 | B1 |
+|---|---|---|---|---|---|
+| all wrong | It is necessary to strengthen the company 's operations , however . | neutral | positive | negative | negative |
+| all wrong | The mill 's raw material need will increase by 100,000 m3 of wood . | neutral | positive | negative | negative |
+| both LLMs wrong | \` Nordic infrastructure construction is one of our strategic growth areas . | neutral | neutral | positive | positive |
+| both LLMs wrong | A total of $ 78 million will be invested in the project . | neutral | neutral | positive | positive |
+| fixed by GEPA | \`\` This could be us . | neutral | neutral | positive | neutral |
+| fixed by GEPA | The contract is worth some EUR 1 million . | neutral | neutral | positive | neutral |
+| broken by GEPA | Viking Line manages well with its current ferries . | positive | neutral | positive | neutral |
+| broken by GEPA | The company is well positioned in Brazil and Uruguay . | positive | positive | positive | neutral |
+| FinBERT only | Okmetic revised its 2010 financial outlook based on its order book . | neutral | negative | neutral | neutral |
+| FinBERT only | The optimization of the steel components heating process will reduce the energy consumption . | positive | negative | positive | positive |
+
+Example sentences are from Financial PhraseBank (Malo et al., 2014), CC BY-NC-SA 3.0.
+
+## Results files
+
+The README's numbers come from these files in `results/`:
+
+- `track_a/<model>/seed<k>.json` and `summary.json`: metrics per seed and the 3-seed summary.
+- `track_b/<track>/summary.json`: B0 and B1 metrics on dev and test, and the
+  instruction each one used.
+- `track_b/b1/program.json`: the saved DSPy program with the optimized instruction.
+- `*_preds.csv`: one prediction per row of the split. LLM files also hold the
+  sentence's LM calls, latency and tokens, for the first attempt and in total.
+- `analysis/`: the failure-mode files above.
+
+Prediction files hold `test_idx` (or `dev_idx`), `label` and `pred`, without the
+sentence text, because Financial PhraseBank is CC BY-NC-SA 3.0. The index is a row
+number in `data/splits/test.csv` (or `dev.csv`), which `scripts/prepare_data.py`
+rebuilds from the original release. The training and LLM scripts write the text
+too, so run `python scripts/export_results.py` before committing new results. A
+test fails if a prediction file still contains text. GEPA logs and run logs are not
+committed.
 
 ## Setup
 
@@ -115,12 +240,18 @@ The Financial PhraseBank download is not committed (license: CC BY-NC-SA 3.0).
 Put the original release folder in `data/`, then:
 
 ```bash
-pip install -r requirements.txt
+pip install -e ".[all]"
 python scripts/prepare_data.py data/FinancialPhraseBank-v1.0/Sentences_AllAgree.txt
 pytest -q
 python scripts/train_finetune.py                                      # DistilBERT, seeds 0 1 2
 python scripts/train_finetune.py --model yiyanghkust/finbert-pretrain  # FinBERT
 ```
+
+`.[all]` installs every extra. To install only some, list them, for example
+`pip install -e ".[llm,dev]"`. The extras are `train` (torch, transformers), `llm`
+(dspy), `analysis` (matplotlib) and `dev` (pytest). `pip install -r requirements.txt`
+does the same as `.[all]`. The tests need no GPU, LLM server or data download. CI
+runs them on Python 3.12 without torch (`.github/workflows/tests.yml`).
 
 Per-seed metrics, test predictions and a summary go to `results/track_a/<model>/`.
 For an NVIDIA GPU, install the CUDA build of PyTorch first (see pytorch.org);
@@ -136,3 +267,10 @@ python scripts/run_llm.py b1 --max-metric-calls 4000   # GEPA, about an hour on 
 
 Results go to `results/track_b/<track>/`. For B1 that includes the optimized
 program and the GEPA logs.
+
+After a run, strip the sentence text and redo the analysis:
+
+```bash
+python scripts/export_results.py
+python scripts/analyze_errors.py   # prints the example sentences; needs data/splits/
+```

@@ -1,0 +1,17 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      # No torch: the tests cover data, metrics, the DSPy helpers (with fakes) and results files.
+      - run: pip install -e ".[llm,dev]"
+      - run: pytest -q

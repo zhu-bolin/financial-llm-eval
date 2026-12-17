@@ -1,0 +1,26 @@
+{
+  "traces": [],
+  "train": [],
+  "demos": [],
+  "signature": {
+    "instructions": "When analyzing economic performance indicators, industry-specific sectors, and historical growth or decline over time, consider the following elements:\n\n- Identify economic performance indicators mentioned in the sentence, such as savings, profits, losses, or changes in value. Pay attention to any words or phrases that indicate improvement or deterioration, such as 'gained', 'climbed', 'increased', 'recovered', 'declined', 'hit a new low', etc. Be mindful of their intensity (e.g., 'gained 1%').\n\n- Recognize the industry sectors mentioned in the sentence, such as technology, healthcare, energy, and so on. Analyze how the growth or decline in these sectors can affect investor sentiment. For instance, if the sentence discusses a technology company's revenue, consider how the growth or decline in the technology sector could impact the investor sentiment.\n\n- Look for statements related to the company's historical growth or decline over time, such as 'it slipped to a net loss of EUR 81.5 million from a profit of EUR 29.3 million' or 'Profit before taxes amounted to EUR 56.5 mn, down from EUR 232.9 mn a year ago'. These statements often indicate a change in the company's performance over time.\n\n- Consider any industry-specific jargon or acronyms mentioned in the sentence, as they may have specific meanings in the financial world. Be prepared to discuss how these elements contribute to the overall sentiment of the sentence for an investor. For example, the difference between 'EUR' and 'USD' can be significant, as it may affect the sentiment of the sentence depending on the investor's perspective.\n\nRationale: When analyzing economic performance indicators, industry-specific sectors, and historical growth or decline over time, it's essential to pay attention to these elements. They can provide valuable insights into the company's financial health and how it is performing compared to its industry. Additionally, understanding the industry sectors and any industry-specific jargon or acronyms mentioned can help in accurately interpreting the sentiment of the sentence for an investor.",
+    "fields": [
+      {
+        "prefix": "Sentence:",
+        "description": "${sentence}"
+      },
+      {
+        "prefix": "Sentiment:",
+        "description": "${sentiment}"
+      }
+    ]
+  },
+  "lm": null,
+  "metadata": {
+    "dependency_versions": {
+      "python": "3.14",
+      "dspy": "3.5.0",
+      "cloudpickle": "3.1"
+    }
+  }
+}

@@ -15,7 +15,6 @@ import json
 import os
 import platform
 import random
-import sys
 import time
 from pathlib import Path
 
@@ -30,9 +29,8 @@ from torch.utils.data import DataLoader
 from transformers import (AutoModelForSequenceClassification, AutoTokenizer, BertForSequenceClassification,
                           BertTokenizerFast, get_linear_schedule_with_warmup)
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from fineval.data import LABELS  # noqa: E402
-from fineval.metrics import score  # noqa: E402
+from fineval.data import LABELS
+from fineval.metrics import score
 
 LABEL2ID = {label: i for i, label in enumerate(LABELS)}
 
@@ -136,6 +134,7 @@ def run_seed(args, seed, splits, device, out_dir):
     result = {"model": args.model, "seed": seed, "best": best, "train_seconds": round(train_s, 1),
               "test": test_m}
     (out_dir / f"seed{seed}.json").write_text(json.dumps(result, indent=2))
+    # Has sentence text: run scripts/export_results.py before committing.
     test.assign(pred=preds).to_csv(out_dir / f"seed{seed}_test_preds.csv", index=False)
     print(f"  seed {seed} TEST: acc {test_m['accuracy']:.4f}  macro F1 {test_m['macro_f1']:.4f}  "
           f"p50 {test_m['latency_p50_ms']:.1f} ms  (best epoch {best['epoch']})")

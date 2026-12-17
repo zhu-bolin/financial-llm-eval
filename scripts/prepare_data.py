@@ -5,8 +5,7 @@
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from fineval.data import load_phrasebank, make_splits  # noqa: E402
+from fineval.data import load_phrasebank, make_splits
 
 
 def main(src, out_dir="data/splits"):

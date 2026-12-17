@@ -1,7 +1,2 @@
-numpy>=2.0
-pandas>=2.2
-scikit-learn>=1.5
-pytest>=8.0
-torch>=2.9
-transformers>=5.0
-dspy>=3.5
+# Dependencies are listed in pyproject.toml. This installs the package with every extra.
+-e .[all]
