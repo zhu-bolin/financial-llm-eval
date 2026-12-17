@@ -1,7 +1,21 @@
 data/
-results/
 checkpoints/
 __pycache__/
 *.pyc
 .venv/
 .env
+*.egg-info/
+.pytest_cache/
+
+# results/: track only the small files the README cites. Prediction CSVs must go through
+# scripts/export_results.py first, so they hold a row index instead of sentence text.
+results/**
+!results/**/
+!results/**/summary.json
+!results/**/seed*.json
+!results/**/*_preds.csv
+!results/track_b/b1/program.json
+!results/analysis/*.csv
+!results/analysis/*.png
+# GEPA logs (~600 KB, 340+ files of dev-set outputs) and run logs stay local.
+results/**/gepa_logs/

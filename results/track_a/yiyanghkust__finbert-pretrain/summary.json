@@ -1,0 +1,38 @@
+{
+  "model": "yiyanghkust/finbert-pretrain",
+  "device": "NVIDIA GeForce GTX 1080",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "hparams": {
+    "epochs": 4,
+    "lr": 3e-05,
+    "batch_size": 16,
+    "max_len": 128
+  },
+  "n_train": 1581,
+  "n_test": 339,
+  "accuracy": {
+    "mean": 0.9557522123893806,
+    "std": 0.005899705014749289
+  },
+  "macro_f1": {
+    "mean": 0.9464483170877083,
+    "std": 0.003473879593289059
+  },
+  "latency_p50_ms": {
+    "mean": 9.096466664535305,
+    "std": 0.12123664055594713
+  },
+  "latency_p95_ms": {
+    "mean": 10.76935000067654,
+    "std": 0.5903407730265251
+  },
+  "tokens_per_example": {
+    "mean": 30.536873156342182,
+    "std": 0.0
+  },
+  "train_seconds_mean": 71.4
+}

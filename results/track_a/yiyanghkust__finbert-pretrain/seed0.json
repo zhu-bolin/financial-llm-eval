@@ -1,0 +1,19 @@
+{
+  "model": "yiyanghkust/finbert-pretrain",
+  "seed": 0,
+  "best": {
+    "epoch": 3,
+    "dev_accuracy": 0.9557522123893806,
+    "dev_macro_f1": 0.9313121217169193
+  },
+  "train_seconds": 71.9,
+  "test": {
+    "n": 339,
+    "accuracy": 0.9616519174041298,
+    "macro_f1": 0.9499586431304342,
+    "invalid_rate": 0.0,
+    "latency_p50_ms": 9.229999996023253,
+    "latency_p95_ms": 11.362849997385629,
+    "tokens_per_example": 30.536873156342182
+  }
+}

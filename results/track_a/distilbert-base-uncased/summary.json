@@ -1,0 +1,38 @@
+{
+  "model": "distilbert-base-uncased",
+  "device": "NVIDIA GeForce GTX 1080",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "hparams": {
+    "epochs": 4,
+    "lr": 3e-05,
+    "batch_size": 16,
+    "max_len": 128
+  },
+  "n_train": 1581,
+  "n_test": 339,
+  "accuracy": {
+    "mean": 0.9478859390363815,
+    "std": 0.0017030981392023958
+  },
+  "macro_f1": {
+    "mean": 0.9387423622929824,
+    "std": 0.0042988734870985194
+  },
+  "latency_p50_ms": {
+    "mean": 5.9649666654877365,
+    "std": 0.04686643939581533
+  },
+  "latency_p95_ms": {
+    "mean": 7.349630001165981,
+    "std": 0.07032309041695442
+  },
+  "tokens_per_example": {
+    "mean": 31.123893805309734,
+    "std": 0.0
+  },
+  "train_seconds_mean": 42.1
+}

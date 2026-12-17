@@ -1,0 +1,19 @@
+{
+  "model": "distilbert-base-uncased",
+  "seed": 1,
+  "best": {
+    "epoch": 3,
+    "dev_accuracy": 0.9498525073746312,
+    "dev_macro_f1": 0.9234059011966669
+  },
+  "train_seconds": 42.3,
+  "test": {
+    "n": 339,
+    "accuracy": 0.9498525073746312,
+    "macro_f1": 0.9434809900574709,
+    "invalid_rate": 0.0,
+    "latency_p50_ms": 5.996399995638058,
+    "latency_p95_ms": 7.331410000188043,
+    "tokens_per_example": 31.123893805309734
+  }
+}
