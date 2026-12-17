@@ -1,10 +1,13 @@
 """Tracks B0 and B1: score the LLM with the hand-written prompt (b0) or a GEPA-optimized one (b1).
+B1-json scores the saved B1 program with DSPy's JSONAdapter from the first call, instead of DSPy's
+default adapter (XMLAdapter in DSPy 3.5, which retries with JSON when it cannot parse a reply).
 
 Needs a local Ollama server with the model pulled (`ollama pull qwen2.5:3b-instruct`).
 
     python scripts/run_llm.py b0
     python scripts/run_llm.py b1 --max-metric-calls 4000
     python scripts/run_llm.py b1 --program results/track_b/b1/program.json   # re-score, no GEPA
+    python scripts/run_llm.py b1-json                                          # saved B1 program, JSONAdapter
 
 GEPA sees train (for reflection) and dev (to pick the best prompt) only. Test is scored once
 per track, one sentence at a time, like Track A. Writes results/track_b/<track>/.
@@ -62,7 +65,7 @@ def evaluate(program, lm, df, out_dir, name):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("track", choices=["b0", "b1"])
+    ap.add_argument("track", choices=["b0", "b1", "b1-json"])
     ap.add_argument("--model", default="qwen2.5:3b-instruct")
     ap.add_argument("--reflection-model", default=None, help="defaults to --model")
     ap.add_argument("--splits", default="data/splits")
@@ -71,26 +74,34 @@ def main():
     ap.add_argument("--threads", type=int, default=4, help="parallel requests during GEPA (b1 only)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--program", default=None,
-                    help="b1 only: score a saved program.json instead of running GEPA")
+                    help="b1: score a saved program.json instead of running GEPA; "
+                         "b1-json: the program to score (default results/track_b/b1/program.json)")
     args = ap.parse_args()
+    if args.track == "b1-json" and not args.program:
+        args.program = str(Path(args.out) / "b1" / "program.json")
 
     splits = {s: pd.read_csv(Path(args.splits) / f"{s}.csv") for s in ("train", "dev", "test")}
     out_dir = Path(args.out) / args.track
     out_dir.mkdir(parents=True, exist_ok=True)
 
     lm = make_lm(args.model)
-    dspy.configure(lm=lm)
+    # b0 and b1 keep DSPy's default adapter (XMLAdapter in DSPy 3.5); GEPA optimized B1's
+    # instruction under it. b1-json asks for JSON from the first call.
+    json_first = args.track == "b1-json"
+    dspy.configure(lm=lm, adapter=dspy.JSONAdapter() if json_first else None)
     program = make_program()
-    info = {"track": args.track, "model": args.model}
+    info = {"track": args.track, "model": args.model, "adapter": "JSONAdapter" if json_first else "default"}
 
-    if args.track == "b1" and args.program:
+    if args.program and args.track != "b0":
         program.load(args.program)
         # Keep the record of how the program was optimized from the run that made it.
-        prev = out_dir / "summary.json"
+        prev = Path(args.program).parent / "summary.json"
         if prev.exists():
             old = json.loads(prev.read_text())
             info.update({k: old[k] for k in ("reflection_model", "max_metric_calls", "seed", "optimize_minutes")
                          if k in old})
+            if json_first:
+                info["optimized_with_adapter"] = "default (XMLAdapter in DSPy 3.5)"
         info["rescored_from"] = Path(args.program).as_posix()
     elif args.track == "b1":
         reflection_lm = make_lm(args.reflection_model or args.model, temperature=1.0, max_tokens=2048)

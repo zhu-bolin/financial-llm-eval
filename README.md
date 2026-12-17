@@ -8,13 +8,18 @@ Fine-tuning a small transformer still wins on this task: FinBERT reaches 95.6%
 test accuracy at about 9 ms per sentence. A 3B open-source LLM gets 79.4%
 zero-shot. Optimizing its prompt with GEPA raises it to 91.2%, closing about
 three quarters of the gap, but each prediction takes about 62× longer than
-FinBERT and uses 3.5× more tokens than the zero-shot prompt.
+FinBERT and uses 3.5× more tokens than the zero-shot prompt. Asking for JSON
+from the first call (B1-json) cuts that to about 28× and 2.0×. The change came
+from the retry analysis, where 80.8% of B1's test sentences needed a second LM
+call, and its accuracy holds on dev (the same label as B1 for every sentence)
+and on test (90.9%, one sentence fewer correct).
 
 | model | how it's adapted | test accuracy | macro F1 | p50 latency | tokens / sentence |
 |---|---|---|---|---|---|
 | FinBERT (110M) | fine-tuned on 1,581 labeled sentences | **95.6%** | **0.946** | 9 ms | — |
 | DistilBERT (66M) | fine-tuned on 1,581 labeled sentences | 94.8% | 0.939 | 6 ms | — |
 | Qwen2.5-3B-Instruct | prompt optimized with GEPA (B1) | 91.2% | 0.890 | 560 ms | 1,182 |
+| Qwen2.5-3B-Instruct | B1 prompt, JSON from the first call (B1-json) | 90.9% | 0.887 | 254 ms | 656 |
 | Qwen2.5-3B-Instruct | hand-written zero-shot prompt (B0) | 79.4% | 0.773 | 284 ms | 334 |
 
 Same 339-sentence test split for every row, scored once. All models run on one
@@ -51,6 +56,7 @@ prompt is optimized automatically? And what does each cost per prediction?
 - [x] Track A: fine-tuning script and evaluation (`scripts/train_finetune.py`)
 - [x] Track B0: zero-shot LLM baseline (`scripts/run_llm.py b0`)
 - [x] Track B1: DSPy program and GEPA optimization (`scripts/run_llm.py b1`)
+- [x] Track B1-json: the saved B1 prompt with DSPy's JSONAdapter (`scripts/run_llm.py b1-json`)
 - [x] Results table and short write-up: accuracy and F1 vs. latency and cost
 - [x] Failure-mode analysis (`scripts/analyze_errors.py`)
 - [x] Results files committed without sentence text (`scripts/export_results.py`)
@@ -88,6 +94,7 @@ B1's scores come from loading the saved program (`results/track_b/b1/program.jso
 |---|---|---|---|---|---|---|---|
 | B0 zero-shot | 76.1% | 79.4% | 0.773 | 0% | 39.5% | 284 / 514 ms | 334 |
 | B1 GEPA | 91.7% | 91.2% | 0.890 | 0% | 80.8% | 560 / 649 ms | 1,182 |
+| B1-json (B1 prompt, JSONAdapter) | 91.7% | 90.9% | 0.887 | 0% | 0% | 254 / 282 ms | 656 |
 
 Retry rate is the share of test sentences that needed a second LM call (below).
 The other columns are test-set values except dev accuracy.
@@ -113,6 +120,23 @@ prediction files. Test-set means per sentence (`summary.json`):
 For B1, retries account for 44.4% of latency and 44.7% of tokens. Its first
 attempt alone uses 654 tokens, 2.8× B0's first attempt, because the optimized
 instruction is longer. Latency here is a mean. The tables above use p50 and p95.
+
+B1-json: asking for JSON from the first call:
+
+B1-json loads the same saved B1 program but sets DSPy's JSONAdapter from the start,
+so the model is asked for JSON on the first call instead of after a failed parse.
+There was no new GEPA run, and dev and test were each scored once. GEPA optimized the
+instruction under DSPy's default adapter, so the instruction was not tuned for this
+format. In DSPy 3.5 that default is XMLAdapter, a ChatAdapter subclass that asks again
+in JSON when it can't parse a reply. B0 and B1 use it too.
+
+On test, no sentence needed a retry (B1: 80.8%). Tokens per sentence fell from 1,182
+to 656, about the size of B1's first attempt alone (654). p50 latency fell from 560 ms
+to 254 ms and p95 from 649 ms to 282 ms, which puts B1-json's p50 below B0's (284 ms).
+Dev accuracy stayed at 91.7%, with the same label for every dev sentence. Test accuracy
+went from 91.2% to 90.9%, one sentence fewer correct (308 vs. 309 of 339). Three test
+sentences got a different label: B1-json got one right that B1 missed, and missed two
+that B1 got right.
 
 How B1 was optimized:
 
@@ -219,8 +243,8 @@ Example sentences are from Financial PhraseBank (Malo et al., 2014), CC BY-NC-SA
 The README's numbers come from these files in `results/`:
 
 - `track_a/<model>/seed<k>.json` and `summary.json`: metrics per seed and the 3-seed summary.
-- `track_b/<track>/summary.json`: B0 and B1 metrics on dev and test, and the
-  instruction each one used.
+- `track_b/<track>/summary.json`: B0, B1 and B1-json metrics on dev and test, and
+  the instruction each one used.
 - `track_b/b1/program.json`: the saved DSPy program with the optimized instruction.
 - `*_preds.csv`: one prediction per row of the split. LLM files also hold the
   sentence's LM calls, latency and tokens, for the first attempt and in total.
@@ -263,6 +287,7 @@ Track B needs [Ollama](https://ollama.com) running locally:
 ollama pull qwen2.5:3b-instruct
 python scripts/run_llm.py b0                           # zero-shot, a few minutes
 python scripts/run_llm.py b1 --max-metric-calls 4000   # GEPA, about an hour on a GTX 1080
+python scripts/run_llm.py b1-json                      # saved B1 program with JSONAdapter, a few minutes
 ```
 
 Results go to `results/track_b/<track>/`. For B1 that includes the optimized
