@@ -1,0 +1,7 @@
+model,outcome,sentences,with_retry,retry_rate
+b0,all,339,134,0.3953
+b0,correct,269,120,0.4461
+b0,wrong,70,14,0.2
+b1,all,339,274,0.8083
+b1,correct,309,248,0.8026
+b1,wrong,30,26,0.8667

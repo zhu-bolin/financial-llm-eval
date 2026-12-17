@@ -1,0 +1,7 @@
+gold,pred,finbert,b0,b1,total
+neutral,positive,7,30,3,40
+positive,neutral,2,13,14,29
+neutral,negative,3,17,7,27
+positive,negative,3,6,5,14
+negative,neutral,0,4,1,5
+negative,positive,0,0,0,0

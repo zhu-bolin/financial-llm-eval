@@ -1,0 +1,6 @@
+group,definition,count
+all_wrong,"wrong for FinBERT, B0 and B1",7
+llm_only,"wrong for both B0 and B1, right for FinBERT",13
+b0_wrong_b1_right,"wrong for B0, right for B1 (fixed by GEPA)",50
+b1_wrong_b0_right,"wrong for B1, right for B0 (broken by GEPA)",10
+finbert_only,"wrong for FinBERT, right for both B0 and B1",7

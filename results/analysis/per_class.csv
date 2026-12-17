@@ -1,0 +1,16 @@
+model,class,precision,recall,f1,support
+finbert_seed0,negative,0.9333,0.9333,0.9333,45
+finbert_seed0,neutral,0.995,0.9615,0.978,208
+finbert_seed0,positive,0.9032,0.9767,0.9385,86
+finbert_seed1,negative,0.9362,0.9778,0.9565,45
+finbert_seed1,neutral,0.9488,0.9808,0.9645,208
+finbert_seed1,positive,0.961,0.8605,0.908,86
+finbert_seed2,negative,0.8824,1.0,0.9375,45
+finbert_seed2,neutral,0.99,0.9519,0.9706,208
+finbert_seed2,positive,0.9205,0.9419,0.931,86
+b0,negative,0.6406,0.9111,0.7523,45
+b0,neutral,0.9045,0.774,0.8342,208
+b0,positive,0.6907,0.7791,0.7322,86
+b1,negative,0.7857,0.9778,0.8713,45
+b1,neutral,0.9296,0.9519,0.9406,208
+b1,positive,0.9571,0.7791,0.859,86
