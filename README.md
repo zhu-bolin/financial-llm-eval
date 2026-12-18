@@ -355,3 +355,20 @@ After a run, strip the sentence text and redo the analysis:
 python scripts/export_results.py
 python scripts/analyze_errors.py   # prints the example sentences; needs data/splits/
 ```
+
+### Demo
+
+`scripts/demo.py` classifies sentences you type, with the same program and LM settings
+as the evaluation. For each sentence it prints the label, the number of LM calls (marked
+"(retried)" when DSPy had to ask again), latency and tokens. An empty line quits.
+
+```bash
+python scripts/demo.py                 # B0 prompt, local Qwen via Ollama
+python scripts/demo.py --b1            # B1 prompt from results/track_b/b1/program.json
+python scripts/demo.py --b1 --json     # B1 prompt with the JSONAdapter (B1-json)
+python scripts/demo.py --openai        # gpt-5.4-mini as in track B2; needs OPENAI_API_KEY
+python scripts/demo.py --b1 --show     # also print the prompt and reply of every LM call
+```
+
+The flags combine, for example `--openai --b1 --json`. Without `--openai` the demo needs
+Ollama running with `qwen2.5:3b-instruct` pulled.
