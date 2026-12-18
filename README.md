@@ -4,26 +4,32 @@
 
 ## Main result
 
-Fine-tuning a small transformer still wins on this task: FinBERT reaches 95.6%
-test accuracy at about 9 ms per sentence. A 3B open-source LLM gets 79.4%
-zero-shot. Optimizing its prompt with GEPA raises it to 91.2%, closing about
-three quarters of the gap, but each prediction takes about 62× longer than
-FinBERT and uses 3.5× more tokens than the zero-shot prompt. Asking for JSON
-from the first call (B1-json) cuts that to about 28× and 2.0×. The change came
-from the retry analysis, where 80.8% of B1's test sentences needed a second LM
-call, and its accuracy holds on dev (the same label as B1 for every sentence)
-and on test (90.9%, one sentence fewer correct).
+Among models that run locally, fine-tuning a small transformer still wins on
+this task: FinBERT reaches 95.6% test accuracy at about 9 ms per sentence. A 3B
+open-source LLM gets 79.4% zero-shot. Optimizing its prompt with GEPA raises it
+to 91.2%, closing about three quarters of the gap, but each prediction takes
+about 62× longer than FinBERT and uses 3.5× more tokens than the zero-shot
+prompt. Asking for JSON from the first call (B1-json) cuts that to about 28× and
+2.0×. The change came from the retry analysis, where 80.8% of B1's test
+sentences needed a second LM call, and its accuracy holds on dev (the same label
+as B1 for every sentence) and on test (90.9%, one sentence fewer correct). On
+OpenAI's API, gpt-5.4-mini with the one-line prompt scores highest (97.6% test)
+at about $0.23 per 1,000 predictions, but its score may be inflated if
+PhraseBank was in its training data, which can't be checked. The GEPA prompt
+optimized for Qwen doesn't transfer to it (96.2%, below the one-line prompt).
 
 | model | how it's adapted | test accuracy | macro F1 | p50 latency | tokens / sentence |
 |---|---|---|---|---|---|
-| FinBERT (110M) | fine-tuned on 1,581 labeled sentences | **95.6%** | **0.946** | 9 ms | — |
+| gpt-5.4-mini (OpenAI API) | hand-written zero-shot prompt (B2, B0 prompt) | **97.6%** | **0.975** | 700 ms | 235 |
+| FinBERT (110M) | fine-tuned on 1,581 labeled sentences | 95.6% | 0.946 | 9 ms | — |
 | DistilBERT (66M) | fine-tuned on 1,581 labeled sentences | 94.8% | 0.939 | 6 ms | — |
 | Qwen2.5-3B-Instruct | prompt optimized with GEPA (B1) | 91.2% | 0.890 | 560 ms | 1,182 |
 | Qwen2.5-3B-Instruct | B1 prompt, JSON from the first call (B1-json) | 90.9% | 0.887 | 254 ms | 656 |
 | Qwen2.5-3B-Instruct | hand-written zero-shot prompt (B0) | 79.4% | 0.773 | 284 ms | 334 |
 
-Same 339-sentence test split for every row, scored once. All models run on one
-GTX 1080. Track A numbers are means over 3 seeds. Details for each track follow.
+Same 339-sentence test split for every row, scored once. The local models run
+on one GTX 1080. gpt-5.4-mini runs on OpenAI's API, so its latency includes
+network time. Track A numbers are means over 3 seeds. Details for each track follow.
 
 ## Question
 
@@ -49,6 +55,7 @@ prompt is optimized automatically? And what does each cost per prediction?
 | A | small transformer (DistilBERT, FinBERT) | fine-tuned in PyTorch with Hugging Face Transformers |
 | B0 | open-source instruction-tuned LLM (Qwen2.5-3B-Instruct) | hand-written zero-shot prompt (baseline) |
 | B1 | same LLM | prompt optimized with GEPA in DSPy, using train and dev only |
+| B2 | hosted LLM (OpenAI `gpt-5.4-mini`) | the B0 and B1 prompts, with no new optimization |
 
 ## Plan
 
@@ -57,6 +64,7 @@ prompt is optimized automatically? And what does each cost per prediction?
 - [x] Track B0: zero-shot LLM baseline (`scripts/run_llm.py b0`)
 - [x] Track B1: DSPy program and GEPA optimization (`scripts/run_llm.py b1`)
 - [x] Track B1-json: the saved B1 prompt with DSPy's JSONAdapter (`scripts/run_llm.py b1-json`)
+- [x] Track B2: the B0, B1 and B1-json setups on a hosted model (`scripts/costs_b2.py` for costs)
 - [x] Results table and short write-up: accuracy and F1 vs. latency and cost
 - [x] Failure-mode analysis (`scripts/analyze_errors.py`)
 - [x] Results files committed without sentence text (`scripts/export_results.py`)
@@ -164,6 +172,42 @@ Caveats:
 - **Temperature 0 is not fully deterministic here.** Across repeated B0 runs the test
   predictions matched, but one dev sentence got a different label.
 
+## Track B2: hosted model
+
+The same three setups on a hosted model, OpenAI's `gpt-5.4-mini` (snapshot
+`gpt-5.4-mini-2026-03-17`), with no new GEPA run: B0's hand-written instruction, B1's
+saved instruction, and B1 with the JSONAdapter. Dev and test were each scored once, one
+sentence at a time, with reasoning effort "none". GPT-5-family models accept only their
+default temperature, so unlike the Qwen runs these are not at temperature 0. Prices are
+OpenAI's Standard tier, checked on 2026-12-18 (`results/track_b2/pricing.json`): $0.75
+per 1M input tokens and $4.50 per 1M output tokens.
+
+| setup | dev accuracy | test accuracy | test macro F1 | retry rate | p50 / p95 latency | tokens / sentence | $ / 1,000 predictions |
+|---|---|---|---|---|---|---|---|
+| B0 instruction | 96.2% | 97.6% | 0.975 | 0% | 700 / 986 ms | 235 | $0.23 |
+| B1 instruction (GEPA, optimized for Qwen) | 95.9% | 96.2% | 0.962 | 0% | 717 / 902 ms | 636 | $0.53 |
+| B1 instruction, JSONAdapter | 95.9% | 95.9% | 0.959 | 0% | 717 / 926 ms | 685 | $0.57 |
+
+Test-set values except dev accuracy. Latency includes the network round trip to
+OpenAI's API, so it is not comparable with the local runs.
+
+The GEPA prompt does not transfer. On this model the B1 instruction scores below the
+one-line B0 instruction: 96.2% vs. 97.6% on test (326 vs. 331 of 339) and 95.9% vs.
+96.2% on dev (one sentence). On test it fixed 2 of B0's errors and added 7, mostly
+neutral sentences labeled positive (9 vs. 4). No setup needed a retry, so the
+JSONAdapter has nothing to remove here: it uses 685 tokens per sentence instead of 636
+and scores one test sentence lower.
+
+Cost follows prompt length. The B1 instruction costs $0.53 per 1,000 predictions against
+$0.23 for B0. At the same prices, Qwen's token counts would cost $0.30 (B0), $0.96 (B1)
+and $0.53 (B1-json) per 1,000 predictions; B1's figure is the highest because of Qwen's
+retries. Qwen's tokenizer is not OpenAI's, so those figures are approximate
+(`results/track_b2/costs.csv`, from `scripts/costs_b2.py`).
+
+Caveats: B0 on this model scores above FinBERT's 95.6%, but Financial PhraseBank has
+been public since 2014 and may be in the model's training data, which can't be checked
+from outside. It is also one run per setup at the default temperature.
+
 ## Failure modes
 
 Errors on the 339 test sentences for three models: FinBERT, the zero-shot LLM (B0)
@@ -246,6 +290,8 @@ The README's numbers come from these files in `results/`:
 - `track_b/<track>/summary.json`: B0, B1 and B1-json metrics on dev and test, and
   the instruction each one used.
 - `track_b/b1/program.json`: the saved DSPy program with the optimized instruction.
+- `track_b2/<setup>/summary.json`: the hosted-model runs. `track_b2/pricing.json` holds
+  the prices and the date they were checked; `track_b2/costs.csv` the cost per 1,000 predictions.
 - `*_preds.csv`: one prediction per row of the split. LLM files also hold the
   sentence's LM calls, latency and tokens, for the first attempt and in total.
 - `analysis/`: the failure-mode files above.
@@ -288,6 +334,16 @@ ollama pull qwen2.5:3b-instruct
 python scripts/run_llm.py b0                           # zero-shot, a few minutes
 python scripts/run_llm.py b1 --max-metric-calls 4000   # GEPA, about an hour on a GTX 1080
 python scripts/run_llm.py b1-json                      # saved B1 program with JSONAdapter, a few minutes
+```
+
+Track B2 needs an OpenAI API key in the `OPENAI_API_KEY` environment variable. The three
+runs cost about $1 and take about 25 minutes:
+
+```bash
+python scripts/run_llm.py b0      --model openai/gpt-5.4-mini --out results/track_b2
+python scripts/run_llm.py b1      --model openai/gpt-5.4-mini --out results/track_b2 --program results/track_b/b1/program.json
+python scripts/run_llm.py b1-json --model openai/gpt-5.4-mini --out results/track_b2
+python scripts/costs_b2.py
 ```
 
 Results go to `results/track_b/<track>/`. For B1 that includes the optimized

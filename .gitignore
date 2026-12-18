@@ -19,3 +19,5 @@ results/**
 !results/analysis/*.png
 # GEPA logs (~600 KB, 340+ files of dev-set outputs) and run logs stay local.
 results/**/gepa_logs/
+!results/track_b2/pricing.json
+!results/track_b2/costs.csv

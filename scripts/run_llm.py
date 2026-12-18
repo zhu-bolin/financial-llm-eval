@@ -9,6 +9,13 @@ Needs a local Ollama server with the model pulled (`ollama pull qwen2.5:3b-instr
     python scripts/run_llm.py b1 --program results/track_b/b1/program.json   # re-score, no GEPA
     python scripts/run_llm.py b1-json                                          # saved B1 program, JSONAdapter
 
+Track B2 runs the same three setups on a hosted model, with the saved B1 program (no GEPA). It reads
+OPENAI_API_KEY from the environment:
+
+    python scripts/run_llm.py b0      --model openai/gpt-5.4-mini --out results/track_b2
+    python scripts/run_llm.py b1      --model openai/gpt-5.4-mini --out results/track_b2 --program results/track_b/b1/program.json
+    python scripts/run_llm.py b1-json --model openai/gpt-5.4-mini --out results/track_b2
+
 GEPA sees train (for reflection) and dev (to pick the best prompt) only. Test is scored once
 per track, one sentence at a time, like Track A. Writes results/track_b/<track>/.
 """
@@ -21,6 +28,8 @@ import dspy
 import pandas as pd
 
 from fineval.llm import feedback_metric, make_lm, make_program, predict_timed, to_examples
+
+SAVED_B1 = "results/track_b/b1/program.json"
 from fineval.metrics import score
 
 
@@ -75,10 +84,13 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--program", default=None,
                     help="b1: score a saved program.json instead of running GEPA; "
-                         "b1-json: the program to score (default results/track_b/b1/program.json)")
+                         f"b1-json: the program to score (default {SAVED_B1})")
     args = ap.parse_args()
+    hosted = "/" in args.model
     if args.track == "b1-json" and not args.program:
-        args.program = str(Path(args.out) / "b1" / "program.json")
+        args.program = SAVED_B1
+    if hosted and args.track == "b1" and not args.program:
+        ap.error("for a hosted model, pass --program: GEPA runs only on the local model")
 
     splits = {s: pd.read_csv(Path(args.splits) / f"{s}.csv") for s in ("train", "dev", "test")}
     out_dir = Path(args.out) / args.track
@@ -91,6 +103,8 @@ def main():
     dspy.configure(lm=lm, adapter=dspy.JSONAdapter() if json_first else None)
     program = make_program()
     info = {"track": args.track, "model": args.model, "adapter": "JSONAdapter" if json_first else "default"}
+    if hosted:
+        info["reasoning_effort"] = lm.kwargs.get("reasoning_effort")
 
     if args.program and args.track != "b0":
         program.load(args.program)
@@ -102,6 +116,8 @@ def main():
                          if k in old})
             if json_first:
                 info["optimized_with_adapter"] = "default (XMLAdapter in DSPy 3.5)"
+            if old.get("model") != args.model:
+                info["optimized_for_model"] = old.get("model")
         info["rescored_from"] = Path(args.program).as_posix()
     elif args.track == "b1":
         reflection_lm = make_lm(args.reflection_model or args.model, temperature=1.0, max_tokens=2048)

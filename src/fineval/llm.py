@@ -24,9 +24,24 @@ class Sentiment(dspy.Signature):
 
 def make_lm(model="qwen2.5:3b-instruct", temperature=0.0, max_tokens=256,
             api_base="http://localhost:11434/v1"):
-    """A model served by a local Ollama server (Ollama ignores the API key)."""
+    """A model served by a local Ollama server (Ollama ignores the API key).
+
+    A model name with a provider prefix, e.g. "openai/gpt-5.4-mini", goes to that hosted API
+    instead (see make_hosted_lm).
+    """
+    if "/" in model:
+        return make_hosted_lm(model)
     return dspy.LM(f"ollama_chat/{model}", api_base=api_base, api_key="ollama",
                    temperature=temperature, max_tokens=max_tokens, cache=False)
+
+
+def make_hosted_lm(model="openai/gpt-5.4-mini", reasoning_effort="none"):
+    """A hosted model, e.g. OpenAI's. DSPy reads the key from the environment (OPENAI_API_KEY).
+
+    GPT-5-family models accept only their default temperature, and DSPy requires
+    max_tokens >= 16000 for them. With reasoning effort "none" they answer directly.
+    """
+    return dspy.LM(model, reasoning_effort=reasoning_effort, max_tokens=16000, cache=False)
 
 
 def make_program():

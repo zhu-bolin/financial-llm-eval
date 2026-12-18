@@ -1,0 +1,13 @@
+{
+  "provider": "OpenAI",
+  "model": "gpt-5.4-mini",
+  "tier": "Standard",
+  "usd_per_1m_tokens": {
+    "input": 0.75,
+    "cached_input": 0.075,
+    "output": 4.50
+  },
+  "source": "https://developers.openai.com/api/docs/pricing",
+  "checked": "2026-12-18",
+  "note": "Prices per 1M tokens, Standard tier, as listed on the source page on the date checked. costs_b2.py prices completion tokens at the output rate and uses the full input price, with no cached-input discount."
+}

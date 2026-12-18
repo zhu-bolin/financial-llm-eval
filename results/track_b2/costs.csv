@@ -1,0 +1,7 @@
+priced_at,tokens_from,setup,test_accuracy,prompt_tokens_per_example,completion_tokens_per_example,usd_per_1000_predictions
+gpt-5.4-mini,openai/gpt-5.4-mini,b0,0.9764,220.6,14.6,0.2312
+gpt-5.4-mini,openai/gpt-5.4-mini,b1,0.9617,621.6,14.1,0.5295
+gpt-5.4-mini,openai/gpt-5.4-mini,b1-json,0.9587,668.6,16.0,0.5736
+gpt-5.4-mini,qwen2.5:3b-instruct,b0,0.7935,320.0,14.1,0.3035
+gpt-5.4-mini,qwen2.5:3b-instruct,b1,0.9115,1163.3,19.0,0.9579
+gpt-5.4-mini,qwen2.5:3b-instruct,b1-json,0.9086,644.8,11.0,0.5331
