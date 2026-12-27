@@ -102,7 +102,8 @@ def predict_timed(program, lm, texts) -> pd.DataFrame:
         first_prompt_tokens, first_completion_tokens  the first call only
         first_latency_s       start of the sentence to the first call's response; the rest of
                               latency_s is retries and parsing
-    Calls made before an exception are counted too.
+    Calls made before an exception are counted too. If the model never replied, the exception is
+    raised again: a server that's down says nothing about the model, so it can't count as a wrong answer.
     """
     rows = []
     for t in texts:
@@ -111,8 +112,10 @@ def predict_timed(program, lm, texts) -> pd.DataFrame:
         start = time.perf_counter()
         try:
             label = program(sentence=t).sentiment
-        except Exception:  # unparseable output: counted as wrong by fineval.metrics.score
-            label = "invalid"
+        except Exception:
+            if not _entries_since(lm.history, marker):
+                raise  # no reply at all
+            label = "invalid"  # unparseable output: counted as wrong by fineval.metrics.score
         latency = time.perf_counter() - start
         entries = _entries_since(lm.history, marker)
         usage = [_usage(e) for e in entries]
