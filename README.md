@@ -48,8 +48,7 @@ network time. Track A numbers are means over 3 seeds. Details for each track fol
 
 One test sentence is 0.3 points, so small gaps mean little. This table counts the sentences
 where only one of the two setups is right, and tests whether that split could be chance
-(exact McNemar test, worked out from the `*_preds.csv` files in `results/`). Ranges cover
-the training seeds.
+(exact McNemar test, from `scripts/compare_models.py`). Ranges cover the training seeds.
 
 | comparison | only the first is right | only the second is right | p |
 |---|---|---|---|
@@ -313,7 +312,7 @@ The README's numbers come from these files in `results/`:
   the prices and the date they were checked; `track_b2/costs.csv` the cost per 1,000 predictions.
 - `*_preds.csv`: one prediction per row of the split. LLM files also hold the
   sentence's LM calls, latency and tokens, for the first attempt and in total.
-- `analysis/`: the failure-mode files above.
+- `analysis/`: the failure-mode files above, and `mcnemar.csv` with every pair of runs compared.
 
 Prediction files hold `test_idx` (or `dev_idx`), `label` and `pred`, without the
 sentence text, because Financial PhraseBank is CC BY-NC-SA 3.0. The index is a row
@@ -373,6 +372,7 @@ After a run, strip the sentence text and redo the analysis:
 ```bash
 python scripts/export_results.py
 python scripts/analyze_errors.py   # prints the example sentences; needs data/splits/
+python scripts/compare_models.py   # prints the significance table
 ```
 
 ### Demo

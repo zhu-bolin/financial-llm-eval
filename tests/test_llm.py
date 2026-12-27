@@ -109,3 +109,10 @@ def test_predict_timed_when_history_is_full():
     r = predict_timed(program, lm, ["s"])
     assert r["calls"].tolist() == [2]
     assert r["prompt_tokens"].tolist() == [430] and r["completion_tokens"].tolist() == [22]
+
+
+def test_a_server_that_never_answers_is_an_error_not_a_wrong_answer():
+    lm = FakeLM()
+    program = FakeProgram(lm, {"a": ([(100, 5)], "positive"), "b": ([], ConnectionError("connection refused"))})
+    with pytest.raises(ConnectionError):
+        predict_timed(program, lm, ["a", "b"])

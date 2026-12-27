@@ -16,8 +16,9 @@ OPENAI_API_KEY from the environment:
     python scripts/run_llm.py b1      --model openai/gpt-5.4-mini --out results/track_b2 --program results/track_b/b1/program.json
     python scripts/run_llm.py b1-json --model openai/gpt-5.4-mini --out results/track_b2
 
-GEPA sees train (for reflection) and dev (to pick the best prompt) only. Test is scored once
-per track, one sentence at a time, like Track A. Writes results/track_b/<track>/.
+GEPA sees train (for reflection) and dev (to pick the best prompt) only. Test is scored one sentence
+at a time, like Track A, and nothing is chosen on it. The committed B0 and B1 runs scored it twice,
+because the first run counted tokens wrong. Writes results/track_b/<track>/.
 """
 import argparse
 import json
