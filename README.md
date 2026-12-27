@@ -27,8 +27,9 @@ optimized for Qwen doesn't transfer to it (96.2%, below the one-line prompt).
 | Qwen2.5-3B-Instruct | B1 prompt, JSON from the first call (B1-json) | 90.9% | 0.887 | 254 ms | 656 |
 | Qwen2.5-3B-Instruct | hand-written zero-shot prompt (B0) | 79.4% | 0.773 | 284 ms | 334 |
 
-Same 339-sentence test split for every row, scored once. The local models run
-on one GTX 1080. gpt-5.4-mini runs on OpenAI's API, so its latency includes
+Same 339-sentence test split for every row. B0 and B1 were scored on it twice, because
+the first run counted tokens wrong. Their accuracy was the same both times. The local
+models run on one GTX 1080. gpt-5.4-mini runs on OpenAI's API, so its latency includes
 network time. Track A numbers are means over 3 seeds. Details for each track follow.
 
 ## Question
@@ -43,8 +44,7 @@ prompt is optimized automatically? And what does each cost per prediction?
   news labeled negative, neutral or positive by annotators. Starts with the
   `AllAgree` subset (about 2.3K sentences).
 - **Splits:** one fixed, stratified 70/15/15 train/dev/test split
-  (`scripts/prepare_data.py`). Prompt optimization may only see train and dev.
-  Test is used once per final model.
+  (`scripts/prepare_data.py`). Epochs and prompts are picked on dev, never on test.
 - **Metrics** (`src/fineval/metrics.py`): accuracy, macro F1, invalid-output
   rate, p50 and p95 latency, and tokens per example.
 
