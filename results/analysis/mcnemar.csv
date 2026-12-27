@@ -1,0 +1,21 @@
+comparison,first,second,only_first_right,only_second_right,p
+Qwen: GEPA prompt vs. one-line prompt,track_b/b1/test_preds.csv,track_b/b0/test_preds.csv,50,10,1.62e-07
+FinBERT vs. Qwen with the GEPA prompt,track_a/yiyanghkust__finbert-pretrain/seed0_test_preds.csv,track_b/b1/test_preds.csv,25,8,0.00455
+FinBERT vs. Qwen with the GEPA prompt,track_a/yiyanghkust__finbert-pretrain/seed1_test_preds.csv,track_b/b1/test_preds.csv,19,6,0.0146
+FinBERT vs. Qwen with the GEPA prompt,track_a/yiyanghkust__finbert-pretrain/seed2_test_preds.csv,track_b/b1/test_preds.csv,22,7,0.00813
+DistilBERT vs. Qwen with the GEPA prompt,track_a/distilbert-base-uncased/seed0_test_preds.csv,track_b/b1/test_preds.csv,19,7,0.029
+DistilBERT vs. Qwen with the GEPA prompt,track_a/distilbert-base-uncased/seed1_test_preds.csv,track_b/b1/test_preds.csv,21,8,0.0241
+DistilBERT vs. Qwen with the GEPA prompt,track_a/distilbert-base-uncased/seed2_test_preds.csv,track_b/b1/test_preds.csv,20,8,0.0357
+gpt-5.4-mini vs. FinBERT,track_b2/b0/test_preds.csv,track_a/yiyanghkust__finbert-pretrain/seed0_test_preds.csv,10,5,0.302
+gpt-5.4-mini vs. FinBERT,track_b2/b0/test_preds.csv,track_a/yiyanghkust__finbert-pretrain/seed1_test_preds.csv,15,6,0.0784
+gpt-5.4-mini vs. FinBERT,track_b2/b0/test_preds.csv,track_a/yiyanghkust__finbert-pretrain/seed2_test_preds.csv,12,5,0.143
+gpt-5.4-mini: one-line prompt vs. GEPA prompt,track_b2/b0/test_preds.csv,track_b2/b1/test_preds.csv,7,2,0.18
+FinBERT vs. DistilBERT,track_a/yiyanghkust__finbert-pretrain/seed0_test_preds.csv,track_a/distilbert-base-uncased/seed0_test_preds.csv,11,6,0.332
+FinBERT vs. DistilBERT,track_a/yiyanghkust__finbert-pretrain/seed0_test_preds.csv,track_a/distilbert-base-uncased/seed1_test_preds.csv,10,6,0.454
+FinBERT vs. DistilBERT,track_a/yiyanghkust__finbert-pretrain/seed0_test_preds.csv,track_a/distilbert-base-uncased/seed2_test_preds.csv,10,5,0.302
+FinBERT vs. DistilBERT,track_a/yiyanghkust__finbert-pretrain/seed1_test_preds.csv,track_a/distilbert-base-uncased/seed0_test_preds.csv,7,6,1.0
+FinBERT vs. DistilBERT,track_a/yiyanghkust__finbert-pretrain/seed1_test_preds.csv,track_a/distilbert-base-uncased/seed1_test_preds.csv,8,8,1.0
+FinBERT vs. DistilBERT,track_a/yiyanghkust__finbert-pretrain/seed1_test_preds.csv,track_a/distilbert-base-uncased/seed2_test_preds.csv,7,6,1.0
+FinBERT vs. DistilBERT,track_a/yiyanghkust__finbert-pretrain/seed2_test_preds.csv,track_a/distilbert-base-uncased/seed0_test_preds.csv,8,5,0.581
+FinBERT vs. DistilBERT,track_a/yiyanghkust__finbert-pretrain/seed2_test_preds.csv,track_a/distilbert-base-uncased/seed1_test_preds.csv,8,6,0.791
+FinBERT vs. DistilBERT,track_a/yiyanghkust__finbert-pretrain/seed2_test_preds.csv,track_a/distilbert-base-uncased/seed2_test_preds.csv,7,4,0.549
