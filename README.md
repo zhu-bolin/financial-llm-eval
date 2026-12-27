@@ -69,8 +69,10 @@ prompt is optimized automatically? And what does each cost per prediction?
 ## Benchmark
 
 - **Data:** Financial PhraseBank (Malo et al., 2014). Sentences from financial
-  news labeled negative, neutral or positive by annotators. Starts with the
-  `AllAgree` subset (about 2.3K sentences).
+  news labeled negative, neutral or positive by annotators. This project uses `AllAgree`,
+  the sentences every annotator labeled the same way: 2,259 after exact duplicates are
+  removed. It's the easiest subset, so expect lower scores on the full set. Near-duplicates
+  aren't removed, so some test sentences may be close to training ones.
 - **Splits:** one fixed, stratified 70/15/15 train/dev/test split
   (`scripts/prepare_data.py`). Epochs and prompts are picked on dev, never on test.
 - **Metrics** (`src/fineval/metrics.py`): accuracy, macro F1, invalid-output
@@ -123,7 +125,10 @@ sentences. With this few test sentences it is suggestive, not conclusive.
 The LLM is Qwen2.5-3B-Instruct served locally by Ollama, at temperature 0. B0
 and B1 are the same DSPy program (`src/fineval/llm.py`). B0 uses a one-line
 hand-written instruction. B1 is that program after GEPA rewrote the
-instruction. So the gap between them comes from prompt optimization alone.
+instruction. Nothing else was changed, but the new instruction also made the model miss
+DSPy's first format more often, so more of B1's answers came from the JSON retry (80.8% of
+sentences vs. 39.5%). I didn't run the one-line instruction with JSON from the first call,
+so I can't say how much of the gain comes from the format.
 B1's scores come from loading the saved program (`results/track_b/b1/program.json`).
 
 | track | dev accuracy | test accuracy | test macro F1 | invalid outputs | retry rate | p50 / p95 latency | tokens / sentence |
@@ -219,10 +224,11 @@ per 1M input tokens and $4.50 per 1M output tokens.
 Test-set values except dev accuracy. Latency includes the network round trip to
 OpenAI's API, so it is not comparable with the local runs.
 
-The GEPA prompt does not transfer. On this model the B1 instruction scores below the
-one-line B0 instruction: 96.2% vs. 97.6% on test (326 vs. 331 of 339) and 95.9% vs.
+The GEPA prompt gave no gain here. On this model the B1 instruction scores a little below
+the one-line B0 instruction: 96.2% vs. 97.6% on test (326 vs. 331 of 339) and 95.9% vs.
 96.2% on dev (one sentence). On test it fixed 2 of B0's errors and added 7, mostly
-neutral sentences labeled positive (9 vs. 4). No setup needed a retry, so the
+neutral sentences labeled positive (9 vs. 4). That's too few to call it worse, but it does
+cost more than twice as much. No setup needed a retry, so the
 JSONAdapter has nothing to remove here: it uses 685 tokens per sentence instead of 636
 and scores one test sentence lower.
 
@@ -232,9 +238,10 @@ and $0.53 (B1-json) per 1,000 predictions; B1's figure is the highest because of
 retries. Qwen's tokenizer is not OpenAI's, so those figures are approximate
 (`results/track_b2/costs.csv`, from `scripts/costs_b2.py`).
 
-Caveats: B0 on this model scores above FinBERT's 95.6%, but Financial PhraseBank has
-been public since 2014 and may be in the model's training data, which can't be checked
-from outside. It is also one run per setup at the default temperature.
+Caveats: B0 on this model scores above FinBERT's 95.6%, but the gap is within noise on this
+test set. Financial PhraseBank has also been public since 2014 and may be in the model's
+training data, which can't be checked from outside. It is one run per setup at the default
+temperature.
 
 ## Failure modes
 
