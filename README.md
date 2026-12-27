@@ -32,6 +32,34 @@ the first run counted tokens wrong. Their accuracy was the same both times. The 
 models run on one GTX 1080. gpt-5.4-mini runs on OpenAI's API, so its latency includes
 network time. Track A numbers are means over 3 seeds. Details for each track follow.
 
+### What can be compared
+
+- **Accuracy:** every row, because every setup answers the same 339 sentences. The exception
+  is gpt-5.4-mini, which may have seen them in training.
+- **Latency:** FinBERT with DistilBERT, and the three Qwen rows with each other. Qwen's
+  times include a local HTTP call to Ollama, so "62×" is a rough size, not an exact ratio.
+  gpt-5.4-mini's times include the network.
+- **Tokens:** the three Qwen rows. gpt-5.4-mini counts tokens differently.
+
+### How sure are these differences?
+
+One test sentence is 0.3 points, so small gaps mean little. This table counts the sentences
+where only one of the two setups is right, and tests whether that split could be chance
+(exact McNemar test, worked out from the `*_preds.csv` files in `results/`). Ranges cover
+the training seeds.
+
+| comparison | only the first is right | only the second is right | p |
+|---|---|---|---|
+| Qwen: GEPA prompt vs. one-line prompt | 50 | 10 | < 0.001 |
+| FinBERT vs. Qwen with the GEPA prompt | 19 to 25 | 6 to 8 | 0.005 to 0.015 |
+| DistilBERT vs. Qwen with the GEPA prompt | 19 to 21 | 7 to 8 | 0.024 to 0.036 |
+| gpt-5.4-mini vs. FinBERT | 10 to 15 | 5 to 6 | 0.08 to 0.30 |
+| gpt-5.4-mini: one-line prompt vs. GEPA prompt | 7 | 2 | 0.18 |
+| FinBERT vs. DistilBERT | 7 to 11 | 4 to 8 | 0.30 to 1 |
+
+The first two gaps are clear on this test set and the third is likely. The last three could
+be chance. There's no correction for making six comparisons.
+
 ## Question
 
 For a narrow financial classification task, which works better: a small
