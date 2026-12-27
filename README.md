@@ -1,22 +1,25 @@
 # Financial Sentiment and LLM Evaluation
 
-**Status: done (Dec 2026).** Both tracks are run. Results and caveats are below.
+For a narrow financial classification task, which works better: a small transformer
+fine-tuned on labeled data, or a general LLM whose prompt is optimized automatically? And
+what does each cost per prediction? This compares four models on the same 339 test
+sentences. The table shows six setups. Two more runs of gpt-5.4-mini are under
+[Track B2](#track-b2-hosted-model).
 
 ## Main result
 
-Among models that run locally, fine-tuning a small transformer still wins on
-this task: FinBERT reaches 95.6% test accuracy at about 9 ms per sentence. A 3B
-open-source LLM gets 79.4% zero-shot. Optimizing its prompt with GEPA raises it
-to 91.2%, closing about three quarters of the gap, but each prediction takes
-about 62× longer than FinBERT and uses 3.5× more tokens than the zero-shot
-prompt. Asking for JSON from the first call (B1-json) cuts that to about 28× and
-2.0×. The change came from the retry analysis, where 80.8% of B1's test
-sentences needed a second LM call, and its accuracy holds on dev (the same label
-as B1 for every sentence) and on test (90.9%, one sentence fewer correct). On
-OpenAI's API, gpt-5.4-mini with the one-line prompt scores highest (97.6% test)
-at about $0.23 per 1,000 predictions, but its score may be inflated if
-PhraseBank was in its training data, which can't be checked. The GEPA prompt
-optimized for Qwen doesn't transfer to it (96.2%, below the one-line prompt).
+- **Of the models I ran locally, the fine-tuned ones were more accurate and much faster.**
+  FinBERT gets 95.6% right at about 9 ms per sentence. Qwen2.5-3B, a 3B open-source LLM,
+  gets 79.4% with a one-line prompt.
+- **Optimizing the prompt closed about three quarters of that gap.** With a prompt rewritten
+  by GEPA, Qwen gets 91.2%. Each prediction takes about 62× as long as FinBERT's and uses
+  3.5× as many tokens as the one-line prompt.
+- **Nearly half of that cost was retries.** DSPy had to ask again in JSON for 80.8% of the
+  test sentences (82.0% on dev). Asking for JSON from the first call (B1-json) brings it down
+  to about 28× and 2.0×, with one fewer sentence right (90.9%).
+- **gpt-5.4-mini scored highest, but it isn't a clean win.** With the one-line prompt it gets
+  97.6%, at about $0.23 per 1,000 predictions. It may have seen PhraseBank in training, which
+  can't be checked, and the gap to FinBERT is within noise on this test set.
 
 | model | how it's adapted | test accuracy | macro F1 | p50 latency | tokens / sentence |
 |---|---|---|---|---|---|
@@ -60,12 +63,6 @@ the training seeds.
 The first two gaps are clear on this test set and the third is likely. The last three could
 be chance. There's no correction for making six comparisons.
 
-## Question
-
-For a narrow financial classification task, which works better: a small
-transformer fine-tuned on labeled data, or a general open-source LLM whose
-prompt is optimized automatically? And what does each cost per prediction?
-
 ## Benchmark
 
 - **Data:** Financial PhraseBank (Malo et al., 2014). Sentences from financial
@@ -86,19 +83,6 @@ prompt is optimized automatically? And what does each cost per prediction?
 | B0 | open-source instruction-tuned LLM (Qwen2.5-3B-Instruct) | hand-written zero-shot prompt (baseline) |
 | B1 | same LLM | prompt optimized with GEPA in DSPy, using train and dev only |
 | B2 | hosted LLM (OpenAI `gpt-5.4-mini`) | the B0 and B1 prompts, with no new optimization |
-
-## Plan
-
-- [x] Data loader, fixed splits, shared metrics, tests
-- [x] Track A: fine-tuning script and evaluation (`scripts/train_finetune.py`)
-- [x] Track B0: zero-shot LLM baseline (`scripts/run_llm.py b0`)
-- [x] Track B1: DSPy program and GEPA optimization (`scripts/run_llm.py b1`)
-- [x] Track B1-json: the saved B1 prompt with DSPy's JSONAdapter (`scripts/run_llm.py b1-json`)
-- [x] Track B2: the B0, B1 and B1-json setups on a hosted model (`scripts/costs_b2.py` for costs)
-- [x] Results table and short write-up: accuracy and F1 vs. latency and cost
-- [x] Failure-mode analysis (`scripts/analyze_errors.py`)
-- [x] Results files committed without sentence text (`scripts/export_results.py`)
-- [x] Tests that need no GPU or LLM server, run in CI on Python 3.12
 
 ## Track A: fine-tuned transformers
 
